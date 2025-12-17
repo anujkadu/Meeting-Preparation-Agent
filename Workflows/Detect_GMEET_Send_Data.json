@@ -1,0 +1,205 @@
+{
+  "name": "gmail_trigger",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "aba55d3c-9a6c-4a1f-8302-e8fa97d4483b",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "8r7XWxMx7YqtepGP",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f919c613-fa3a-418e-9aac-bd4699da66c3",
+              "leftValue": "={{ $json.snippet }}",
+              "rightValue": "google meet",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "88d3f9be-b34f-466f-a25a-d32ebe644d05",
+              "leftValue": "={{ $json.snippet }}",
+              "rightValue": "invited by ",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c9736a7e-6160-4f85-9987-97818664e1a0",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a83ca4a2-f350-455e-8343-e8a7101c0eb9",
+              "name": "email_subject",
+              "value": "={{ $('Gmail Trigger').item.json.Subject }}",
+              "type": "string"
+            },
+            {
+              "id": "34ceceff-7ffa-4aaf-a9b1-d44459da63d9",
+              "name": "meeting_title",
+              "value": "={{ $('Gmail Trigger').item.json.Subject.replace(\"Invitation: \", \"\").replace(\"Updated invitation: \", \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "d1cbab1a-7670-4349-af55-16689aa9aa36",
+              "name": "host",
+              "value": "={{ $('Gmail Trigger').item.json.To }}",
+              "type": "string"
+            },
+            {
+              "id": "8b4a4fac-30cf-4600-a3de-ffb397882188",
+              "name": "time",
+              "value": "={{\n(() => {\n  const text = $json[\"snippet\"] || \"\";\n  \n  // LOGIC: Look for \"on \" followed by a Date format (Day Number Month Year)\n  // We use '.*' at the end to capture \" · 11:15pm – 11:45pm\" regardless of what special symbols are used.\n  const match = text.match(/on\\s+([A-Za-z]+\\s+\\d+\\s+[A-Za-z]+\\s+\\d{4}.*)/i);\n  \n  if (match) {\n    return match[1]; // Returns: \"Thursday 11 Dec 2025 · 11:15pm – 11:45pm\"\n  }\n  \n  // Fallback: If regex fails, try splitting by the last \" on \"\n  const parts = text.split(\" on \");\n  return parts.length > 1 ? parts.pop() : null; \n})()\n}}",
+              "type": "string"
+            },
+            {
+              "id": "c677f0ee-a4e4-4c3a-bc55-306dbc0d9494",
+              "name": "title",
+              "value": "={{\n  $json[\"Subject\"]\n    // 1. Clean the messy prefixes (Case insensitive)\n    .replace(/Notification:\\s*/i, \"\")\n    .replace(/Invitation:\\s*/i, \"\")\n    .replace(/Updated invitation:\\s*/i, \"\")\n    \n    // 2. The \"Guillotine\": Split at the \" @ \" symbol and take the first part\n    // We use a Regex split to handle 1 space, 2 spaces, or tabs before the @\n    .split(/\\s+@\\s+/)[0]\n    \n    // 3. Final cleanup\n    .trim()\n}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        -96
+      ],
+      "id": "14335fbc-61df-42f1-83ac-c8f06394ce09",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://asia-south1.workflow.boltic.app/ce990d47-6787-49a0-9537-a8346963d498",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "subject",
+              "value": "={{ $json.email_subject }}"
+            },
+            {
+              "name": "host",
+              "value": "={{ $json.host }}"
+            },
+            {
+              "name": "time",
+              "value": "={{ $json.time }}"
+            },
+            {
+              "name": "title",
+              "value": "={{ $json.title }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "a28cd227-abcb-43fe-b961-9e965d18787a",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "db67b0d8-f23a-4886-8366-69cc59f50187",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6f5315542438d14b538778780011169bdb332c6dc0c65dee71174f0e5e37f2e3"
+  },
+  "id": "7Rt8qNb8bzdJE5nK",
+  "tags": []
+}

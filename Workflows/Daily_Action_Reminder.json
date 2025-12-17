@@ -1,0 +1,293 @@
+{
+  "meta": {},
+  "name": "Daily_Action_Reminder",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "scheduleWorkflow1",
+      "data": {
+        "name": "Schedule Workflow",
+        "type": "schedule",
+        "properties": {
+          "spec": {
+            "timezone": "Asia/Calcutta",
+            "calendars": [],
+            "intervals": [],
+            "cron_expressions": [
+              "0 9 * * *"
+            ]
+          },
+          "test_payload": {},
+          "integration_slug": "blt-int.schedule-workflow"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "position": {
+        "x": 618,
+        "y": 271
+      },
+      "activity_data": {
+        "id": "b3ec85b7-3c44-4460-b304-a5979a2ae69f",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "fetchOpenActions",
+        "type": "bolticTableActivity",
+        "properties": {
+          "page": 1,
+          "event": "list_record",
+          "limit": 200,
+          "table": "",
+          "filters": [
+            {
+              "type": "=",
+              "field": {
+                "id": "9d89c3c6-b0ef-440b-a240-10b1c1e4e0c0",
+                "name": "status",
+                "type": "text"
+              },
+              "value": "open",
+              "filterList": [
+                {
+                  "operator": "=",
+                  "filterName": "is exactly"
+                },
+                {
+                  "operator": "!=",
+                  "filterName": "not equals"
+                },
+                {
+                  "operator": "LIKE",
+                  "filterName": "contains (case-sensitive)"
+                },
+                {
+                  "operator": "ILIKE",
+                  "filterName": "contains"
+                },
+                {
+                  "operator": "STARTS WITH",
+                  "filterName": "starts with"
+                }
+              ]
+            }
+          ],
+          "payload": {},
+          "updates": [],
+          "database": "",
+          "tabIndex": 0,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 926,
+        "y": 271.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "scheduleWorkflow1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function1",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "slack1",
+      "data": {
+        "name": "slack1",
+        "type": "slackActivity",
+        "properties": {
+          "event": "send_public_channel_message",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "slack_auth_id": "",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.slack",
+          "continue_on_failure": false,
+          "send_public_channel_message": {
+            "body": "{{formulateSlackMessage.result.slack_msg}}",
+            "body_type": "text",
+            "block_type": "message",
+            "channel_id": "C0A3S4VHVK2",
+            "attachments": [],
+            "send_as_bot": true,
+            "pause_workflow": false,
+            "send_with_thread": false,
+            "add_workflow_link": true
+          }
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1532,
+        "y": 268.5
+      },
+      "activity_data": {
+        "id": "3eda97d1-39a1-4f38-9a42-b482dbb29968",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function1"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function1",
+      "data": {
+        "name": "formulateSlackMessage",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get the data from the previous node\n// Replace 'data' with the actual variable from your DB query step\nconst openActions = fetchOpenActions.result.data; \n\n// CONFIG: Exact spelling of your general category in the DB\nconst GENERAL_CATEGORY = \"All Participants\"; \n\nconst grouped = {};\n\n// 2. Grouping Logic\nif (Array.isArray(openActions)) {\n  openActions.forEach(action => {\n    // Handle null or empty names\n    let name = action.assignee_name ? action.assignee_name.trim() : \"Unassigned\";\n    \n    // Create array for this person if it doesn't exist\n    if (!grouped[name]) {\n      grouped[name] = [];\n    }\n    \n    grouped[name].push(action);\n  });\n}\n\n// 3. Formatting the Slack Message String\nlet slackMessage = \"🌅 *Morning Action Item Digest*\\nHere are the pending tasks for the team:\\n━━━━━━━━━━━━━━━━━━━━\\n\\n\";\n\n// Helper function to format individual bullet points\nfunction formatTasks(items) {\n  return items.map(item => {\n    // Add a red circle if priority is High, otherwise white\n    const priorityIcon = (item.priority && item.priority.toLowerCase().includes('high')) ? '🔴' : '⚪';\n    \n    // Format: Bullet > Description > (ID for easy copying)\n    // We format the ID as code ` ` so it's easy to copy for the #done command\n    return `> ${priorityIcon} *${item.description}*\\n> 🆔 \\`#done ${item.action_id}\\``;\n  }).join(\"\\n\\n\"); // Add spacing between items\n}\n\n// 4. Handle \"All Participants\" First (Priority Display)\nif (grouped[GENERAL_CATEGORY]) {\n  slackMessage += `📢 *${GENERAL_CATEGORY}* (Action required by all)\\n`;\n  slackMessage += formatTasks(grouped[GENERAL_CATEGORY]);\n  slackMessage += \"\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\\n\"; // Divider\n  \n  // Remove it from the object so it doesn't print again in the loop\n  delete grouped[GENERAL_CATEGORY];\n}\n\n// 5. Handle Individual Assignees\nconst sortedNames = Object.keys(grouped).sort(); // Alphabetical sort\n\nsortedNames.forEach(name => {\n  slackMessage += `👤 *${name}*\\n`;\n  slackMessage += formatTasks(grouped[name]);\n  slackMessage += \"\\n\\n\";\n});\n\nslackMessage += \"💡 _Tip: Copy the `#done <id>` text to close an item._\";\n\n// 6. Return the final string\nreturn {\n  slack_msg: slackMessage\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1229,
+        "y": 270
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "slack1",
+          "name": "slack1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "type": "smooth",
+      "source": "scheduleWorkflow1",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "function1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_3",
+      "type": "smooth",
+      "source": "function1",
+      "target": "slack1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

@@ -1,0 +1,300 @@
+{
+  "meta": {},
+  "name": "get_upcoming_meetings",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "function1",
+      "data": {
+        "name": "prepare_date",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get current date in Mumbai (IST)\nconst dateOptions = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' };\n// We use 'en-CA' because it forces the YYYY-MM-DD format (e.g., \"2025-12-12\")\nconst todayFormatter = new Intl.DateTimeFormat('en-CA', dateOptions); \nconst todayIST = todayFormatter.format(new Date());\n\n// 2. Construct the ISO String manually to preserve the Mumbai Date\n// We stick the \"T\" and time on the end. \n// Result looks like: \"2025-12-12T00:00:00.000Z\"\nconst isoDateForDB = `${todayIST}T00:00:00.000Z`;\n\nreturn {\n    filter_date: isoDateForDB\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 5
+      },
+      "zIndex": 5,
+      "position": {
+        "x": 672,
+        "y": 282.5
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "http1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "response1",
+      "data": {
+        "name": "response1",
+        "type": "response",
+        "properties": {
+          "status_code": 200,
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "response_body": "{{bolticTables1.result.data}}",
+          "response_type": "json",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.response",
+          "response_headers": {}
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1348,
+        "y": 277
+      },
+      "activity_data": {
+        "id": "a42706c7-3cb6-4d04-adf7-025e183222cb",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "bolticTables1",
+        "type": "bolticTableActivity",
+        "properties": {
+          "page": 1,
+          "event": "list_record",
+          "limit": 200,
+          "table": "",
+          "org_id": "",
+          "filters": [
+            {
+              "type": ">",
+              "field": {
+                "id": "be4b9f31-a216-4d89-bcc6-8e9e0a220d8d",
+                "name": "created_at",
+                "type": "date-time"
+              },
+              "value": "{{prepare_date.result.filter_date}}",
+              "filterList": [
+                {
+                  "operator": "=",
+                  "filterName": "is exactly"
+                },
+                {
+                  "operator": "!=",
+                  "filterName": "not equals"
+                },
+                {
+                  "operator": ">=",
+                  "filterName": "is on or after"
+                },
+                {
+                  "operator": ">",
+                  "filterName": "is after"
+                },
+                {
+                  "operator": "<",
+                  "filterName": "is before"
+                },
+                {
+                  "operator": "<=",
+                  "filterName": "is on or before"
+                }
+              ]
+            }
+          ],
+          "updates": [],
+          "database": "",
+          "tabIndex": 0,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 4
+      },
+      "zIndex": 4,
+      "position": {
+        "x": 1045,
+        "y": 278.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "response1",
+          "name": "response1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "http1",
+      "data": {
+        "name": "HTTP",
+        "type": "http",
+        "properties": {
+          "headers": {},
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "endpoint": "",
+          "auth_type": "none",
+          "query_params": {},
+          "state_params": {},
+          "test_payload": {},
+          "integration_slug": "blt-int.http"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "style": {
+        "zIndex": 2
+      },
+      "zIndex": 2,
+      "position": {
+        "x": 364,
+        "y": 282
+      },
+      "activity_data": {
+        "id": "6785743b-f934-4111-a619-bea2e0c7efc5",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "function1",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "type": "smooth",
+      "source": "http1",
+      "target": "function1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "function1",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_3",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "response1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

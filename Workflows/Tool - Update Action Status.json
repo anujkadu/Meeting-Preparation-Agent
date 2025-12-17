@@ -1,0 +1,187 @@
+{
+  "meta": {},
+  "name": "Tool - Update Action Status",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "response1",
+      "data": {
+        "name": "response1",
+        "type": "response",
+        "properties": {
+          "status_code": 200,
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "response_body": "{{bolticTables1.result}}",
+          "response_type": "json",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.response",
+          "response_headers": []
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1229,
+        "y": 270
+      },
+      "activity_data": {
+        "id": "a42706c7-3cb6-4d04-adf7-025e183222cb",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "bolticTables1",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "sql_query",
+          "query": "UPDATE meeting_action_items\nSET \n    status = '{{payload.status}}',\n    updated_at = NOW()\nWHERE action_id = '{{payload.action_id}}'\nRETURNING action_id, description, status;",
+          "updates": [],
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 926,
+        "y": 271.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "http1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "response1",
+          "name": "response1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "http1",
+      "data": {
+        "name": "HTTP",
+        "type": "http",
+        "properties": {
+          "headers": {},
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "endpoint": "",
+          "auth_type": "none",
+          "query_params": {},
+          "state_params": {},
+          "test_payload": {},
+          "integration_slug": "blt-int.http"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "position": {
+        "x": 618,
+        "y": 271
+      },
+      "activity_data": {
+        "id": "6785743b-f934-4111-a619-bea2e0c7efc5",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "type": "smooth",
+      "source": "http1",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "response1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

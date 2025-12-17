@@ -1,0 +1,306 @@
+{
+  "meta": {},
+  "name": "Tool - Get Meeting History",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "webhook1",
+      "data": {
+        "name": "Webhook",
+        "type": "webhook",
+        "properties": {
+          "auth_type": "none",
+          "test_payload": {
+            "partner_name": "jio creative lab"
+          },
+          "integration_slug": "blt-int.webhook"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "position": {
+        "x": 618,
+        "y": 271
+      },
+      "activity_data": {
+        "id": "2764a099-19cc-4686-88e9-c7d3596dd0df",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "fetch_meeting_ids",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "sql_query",
+          "query": "SELECT id, title\nFROM meetings \nWHERE partner ILIKE '%' || '{{payload.partner_name}}' || '%'\nORDER BY start_time DESC \nLIMIT 3;",
+          "updates": [],
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 926,
+        "y": 271.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "webhook1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function1",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function1",
+      "data": {
+        "name": "format_ids_node",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get the rows from the previous node\nconst rows = fetch_meeting_ids.result.data || []; // Replace with your Node 1 variable name\n\nif (!rows || rows.length === 0) {\n    return { ids_formatted: \"''\" }; // Return empty string to prevent crash\n}\n\n// 2. Extract IDs and wrap them in single quotes\nconst ids = rows.map(row => `'${row.id}'`).join(\", \");\n\n// 3. Return the formatted string\nreturn {\n    ids_formatted: ids // Output example: \"'id_1', 'id_2', 'id_3'\"\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1229,
+        "y": 270
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables2",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function2",
+      "data": {
+        "name": "function1",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. GET INPUTS\n// 'fetch_meeting_ids' = Your First DB Node (Node 1)\n// 'fetch_summaries'   = Your Second DB Node (Node 3)\nconst metaData = fetch_meeting_ids.result.data || []; \nconst contentData = fetchSummaries.result.data || [];\n\n// 2. MERGE LOGIC\n// We loop through the metadata (meetings) and find the matching summary\nconst finalResponse = metaData.map(meeting => {\n    // Find the summary row where meeting_id matches this meeting's id\n    const details = contentData.find(s => s.meeting_id === meeting.id) || {};\n\n    return {\n        meeting_id: meeting.id,\n        title: meeting.title,\n        date: meeting.start_time,\n        // If details exist, use them. If not, give a default.\n        summary: details.general_summary || \"No summary available yet.\",\n        sentiment: details.sentiment_overall || \"neutral\",\n        sections: details.sections || []\n    };\n});\nreturn finalResponse;",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1835,
+        "y": 267
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables2"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables2",
+      "data": {
+        "name": "fetchSummaries",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "sql_query",
+          "query": "SELECT \n    meeting_id,\n    general_summary,\n    sentiment_overall,\n    sections\nFROM meeting_summaries \nWHERE meeting_id IN ({{format_ids_node.result.ids_formatted}});",
+          "updates": [],
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1532,
+        "y": 268.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function2",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "type": "smooth",
+      "source": "webhook1",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "function1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_3",
+      "type": "smooth",
+      "source": "function1",
+      "target": "bolticTables2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_4",
+      "type": "smooth",
+      "source": "bolticTables2",
+      "target": "function2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

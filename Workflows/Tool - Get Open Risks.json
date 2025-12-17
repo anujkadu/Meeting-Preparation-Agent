@@ -1,0 +1,450 @@
+{
+  "meta": {},
+  "name": "Tool - Get Open Risks",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "fetchMeetingID",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "sql_query",
+          "query": "SELECT id, title\nFROM meetings \nWHERE \n    partner ILIKE '{{function2.result.search_term}}'\nORDER BY created_at DESC\nLIMIT 100;",
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 1
+      },
+      "zIndex": 1,
+      "position": {
+        "x": 926,
+        "y": 271.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function3"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function1",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function1",
+      "data": {
+        "name": "prepareInput",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get input from Node 1\nconst meetings = fetchMeetingID.result.data || []; // Replace with actual node name\n\nif (!meetings || meetings.length === 0) {\n    return { ids_formatted: \"''\" }; // Return empty string safely\n}\n\n// 2. Format IDs: 'id1', 'id2', 'id3'\nconst ids = meetings.map(m => `'${m.id}'`).join(\", \");\n\nreturn {\n    ids_formatted: ids,\n    meeting_map: meetings // Pass the titles along so we can merge them later!\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1229,
+        "y": 270
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables2",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables2",
+      "data": {
+        "name": "fetchActions",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "sql_query",
+          "query": "SELECT \n    action_id,\n    meeting_id,\n    description,\n    assignee_name,\n    priority,\n    status\nFROM meeting_action_items\nWHERE \n    meeting_id IN ( {{prepareInput.result.ids_formatted}} )\n    AND status = 'open'\n",
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1532,
+        "y": 268.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function2",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function3",
+      "data": {
+        "name": "function2",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get the input safely. If missing, default to empty string.\n// We check 'webhook1' directly to be safe.\nconst inputPayload = payload || {};\nlet rawPartner = inputPayload.partner_name;\n\n// 2. logic: If undefined or null, make it an empty string\nif (!rawPartner || rawPartner === 'undefined') {\n    rawPartner = \"\";\n}\n\nreturn {\n    // If empty, we pass '%%' (Wildcard) to match everything\n    // If not empty, we pass '%Jio%'\n    search_term: rawPartner === \"\" ? \"%%\" : `%${rawPartner}%`\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 8
+      },
+      "zIndex": 8,
+      "position": {
+        "x": 544.0860834301079,
+        "y": 259.6393193611835
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "http1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "fetchMeetingID"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "http1",
+      "data": {
+        "name": "HTTP",
+        "type": "http",
+        "properties": {
+          "headers": {},
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "endpoint": "",
+          "auth_type": "none",
+          "query_params": {},
+          "state_params": {},
+          "test_payload": {
+            "partner_name": "jio creative lab"
+          },
+          "integration_slug": "blt-int.http"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "style": {
+        "zIndex": 7
+      },
+      "zIndex": 7,
+      "position": {
+        "x": 244.38855987727953,
+        "y": 254.3950471056569
+      },
+      "activity_data": {
+        "id": "6785743b-f934-4111-a619-bea2e0c7efc5",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "function3",
+          "name": "function2"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "response1",
+      "data": {
+        "name": "response1",
+        "type": "response",
+        "properties": {
+          "status_code": 200,
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "response_body": "{{function1.result}}",
+          "response_type": "json",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.response",
+          "response_headers": {}
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 2138,
+        "y": 265.5
+      },
+      "activity_data": {
+        "id": "a42706c7-3cb6-4d04-adf7-025e183222cb",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function2"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function2",
+      "data": {
+        "name": "function1",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. GET DATA FROM PREVIOUS NODES\n// 'fetchActions' gives us the tasks from the DB\nconst actions = fetchActions.result.data || []; \n\n// 'prepareInput' gives us the list of meetings (so we can find titles)\nconst meetingMap = prepareInput.result.meeting_map || []; \n\n// 2. GET USER INPUT (THE CRITICAL CHANGE)\n// We look at the 'Webhook' node strictly. \n// If your first node is named 'webhook1' or 'Webhook', use that name here.\nconst inputPayload = payload || {}; \nconst requestedAssignee = inputPayload.assignee_name || \"\";\n\n// 3. MERGE TITLES\n// We attach the meeting title to every task so the Agent knows context\nlet finalRisks = actions.map(action => {\n    const sourceMeeting = meetingMap.find(m => m.id === action.meeting_id);\n    return {\n        action_id: action.action_id,\n        task: action.description,\n        owner: action.assignee_name,\n        priority: action.priority,\n        status: action.status,\n        meeting_source: sourceMeeting ? sourceMeeting.title : \"Unknown Meeting\"\n    };\n});\n\n// 4. APPLY FILTER (IF ASSIGNEE MENTIONED)\n// This is the specific logic you asked about.\nif (requestedAssignee && requestedAssignee.trim().length > 0) {\n    // We filter the list to keep ONLY tasks where the owner's name matches\n    finalRisks = finalRisks.filter(r => \n        r.owner && r.owner.toLowerCase().includes(requestedAssignee.toLowerCase())\n    );\n}\n\n// 5. RETURN\nreturn finalRisks;",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 3
+      },
+      "zIndex": 3,
+      "position": {
+        "x": 1835,
+        "y": 267
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables2"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "response1",
+          "name": "response1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "function1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_3",
+      "type": "smooth",
+      "source": "function1",
+      "target": "bolticTables2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_4",
+      "type": "smooth",
+      "source": "bolticTables2",
+      "target": "function2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_5",
+      "type": "smooth",
+      "source": "http1",
+      "target": "function3",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_6",
+      "type": "smooth",
+      "source": "function3",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_7",
+      "type": "smooth",
+      "source": "function2",
+      "target": "response1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

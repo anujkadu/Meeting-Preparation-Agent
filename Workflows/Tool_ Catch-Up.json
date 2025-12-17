@@ -1,0 +1,905 @@
+{
+  "meta": {},
+  "name": "Tool: Catch-Up",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "function1",
+      "data": {
+        "name": "currentTime",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get Current Date Object\nconst now = new Date();\n\n// 2. Format options\n// ISO Format (Best for Logic/Database comparisons): \"2023-10-27T10:00:00.000Z\"\nconst isoDate = now.toISOString();\n\n// Human Format (Best for AI Prompts): \"Friday, October 27, 2023\"\nconst humanDate = now.toLocaleDateString('en-US', {\n    weekday: 'long', \n    year: 'numeric', \n    month: 'long', \n    day: 'numeric'\n});\n\n// Simple Date (YYYY-MM-DD)\nconst simpleDate = isoDate.split('T')[0];\n\nreturn {\n    iso_timestamp: isoDate,  // Use this for calculating logic\n    human_date: humanDate,   // Pass this to AI Prompt: \"Today is {{human_date}}\"\n    simple_date: simpleDate  // Good for simple SQL filters\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 926,
+        "y": 271.5
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "http1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticAi1",
+          "name": "bolticAi1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticAi1",
+      "data": {
+        "name": "parse_input",
+        "type": "customActivity",
+        "properties": {
+          "secret": "_BOLTIC_INTEGRATION_BOLTIC_AI",
+          "content": "You are a Command Parser for a Meeting Assistant.\r\n\r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nINPUT: User's  message (e.g., \"#catchup jio 3 days\"): {{payload.text}}.\r\nCURRENT DATE: {{currentTime.result.iso_timestamp}} (Format: YYYY-MM-DDTHH:mm:ss.sssZ)\r\n\r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nINSTRUCTIONS:\r\n1. CALCULATE the \"cutoff_date\" based on the user's input.\r\n   - If user says \"3 days\", subtract 3 days from CURRENT DATE.\r\n   - If user says \"yesterday\", subtract 1 day.\r\n   - If user says \"last week\", subtract 7 days.\r\n   - If no time is mentioned, default to subtracting 3 days.\r\n   - OUTPUT FORMAT: Must be a strict ISO timestamp string (e.g., \"2023-12-08T10:00:00.000Z\").\r\n\r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n2. EXTRACT FILTERS (Strict Entity Logic):\n\n\n   A. \"company_filter\": \n      - Look for multi-word business names (e.g., \"Jio Creative Labs\", \"Tata Digital\", \"Reliance Retail\").\n      - Rules: \n        1. Treat consecutive words like \"Labs\", \"Technologies\", \"Digital\", \"Systems\", \"Ventures\" as part of the COMPANY name, NOT the meeting type.\n        2. If the user types \"jio creative labs\", the company is \"jio creative labs\". \n      - Return null if no specific organization is mentioned.\n\n\n   B. \"meeting_type\": \n      - Look ONLY for words indicating a meeting format: \"Sprint\", \"Review\", \"Standup\", \"Planning\", \"Demo\", \"Sync\", \"Retrospective\", \"Huddle\".\n      - NEGATIVE CONSTRAINT: Do NOT classify business suffixes (e.g., \"Creative\", \"Labs\", \"Digital\") as meeting types.\n      - Return null if no standard meeting format is found.\n\n\n   C. \"cutoff_date\": (As defined previously)\n\n\nEXAMPLES (Training Data):\nInput: \"#catchup jio creative labs 5 days\"\nOutput: { \"cutoff_date\": \"...\", \"company_filter\": \"jio creative labs\", \"meeting_type\": null } \n(Reasoning: \"Creative Labs\" is part of the company name here).\n\n\nInput: \"#catchup jio creative review\"\nOutput: { \"cutoff_date\": \"...\", \"company_filter\": \"jio\", \"meeting_type\": \"creative review\" }\n(Reasoning: \"Review\" indicates a meeting type).\r\n\r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n3. OUTPUT FORMAT: Return ONLY a raw JSON object.\r\n\r\n\n\n\n\n\n\n\n\n\n\n",
+          "modelId": "google/gemini-2.5-flash",
+          "resource": "chat",
+          "operation": "chat.chatCompletionWithText",
+          "temperature": 0.7,
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "activity_name": "Boltic_AI",
+          "maxOutputTokens": "1024",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-ai",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 3
+      },
+      "zIndex": 3,
+      "position": {
+        "x": 1237,
+        "y": 269.5
+      },
+      "activity_data": {
+        "id": "bf7796d5-1674-4856-9ab9-f2795a4e9940",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function2",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function2",
+      "data": {
+        "name": "format_input_for_db",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. GET AI OUTPUT\n// Replace 'fetch_parser' with your AI node's variable name\nconst rawAiOutput = parse_input.result.choices[0].text || \"{}\"; \n\n// 2. PARSE JSON SAFELY\n// We use regex to find the JSON part, ignoring any \"Here is your JSON\" text\nconst jsonMatch = rawAiOutput.match(/\\{[\\s\\S]*\\}/);\nlet parsedData = {};\n\nif (jsonMatch) {\n    try {\n        parsedData = JSON.parse(jsonMatch[0]);\n    } catch (e) {\n        parsedData = {};\n    }\n}\n\n// 3. EXTRACT VARIABLES\n// If AI failed to give a date, default to 7 days ago\nlet cutoffDate = parsedData.cutoff_date;\nif (!cutoffDate) {\n    const d = new Date();\n    d.setDate(d.getDate() - 7);\n    cutoffDate = d.toISOString();\n}\n\nreturn {\n    // This is the variable we will put in the SQL\n    sql_safe_date: cutoffDate, \n    \n    // Pass these through to the next JS node for filtering later\n    filter_company: parsedData.company_filter || null,\n    filter_type: parsedData.meeting_type || null\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1540,
+        "y": 268
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticAi1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "fetchMeetingsByDate",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "sql_query",
+          "query": "SELECT \n    id, \n    title, \n    attendees,\n    partner, \n    meeting_type,\n    created_at\nFROM \n    meetings \nWHERE \n    created_at >= '{{format_input_for_db.result.sql_safe_date}}'\nORDER BY \n    created_at DESC \nLIMIT 50;",
+          "updates": [],
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1843,
+        "y": 266.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function2"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function3",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function3",
+      "data": {
+        "name": "fetchByCompanyANDtype",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. GET INPUTS\nconst allMeetings = fetchMeetingsByDate.result.data|| []; \nconst filters = format_input_for_db.result || {}; \n\n// 2. PREPARE FILTERS\nconst targetCompany = filters.filter_company ? filters.filter_company.toLowerCase().trim() : null;\nconst targetType = filters.filter_type ? filters.filter_type.toLowerCase().trim() : null;\n\n// 3. APPLY FILTERING LOGIC\nconst filteredObjects = allMeetings.filter(meeting => {\n    let keep = true;\n\n    // Safety: Ensure fields exist\n    const title = (meeting.title || \"\").toLowerCase();\n    const partner = (meeting.partner || \"\").toLowerCase();\n\n    // A. COMPANY FILTER\n    if (targetCompany) {\n        const isMatch = partner.includes(targetCompany) || title.includes(targetCompany);\n        if (!isMatch) keep = false;\n    }\n\n    // B. MEETING TYPE FILTER\n    if (keep && targetType) {\n        const isMatch = title.includes(targetType);\n        if (!isMatch) keep = false;\n    }\n\n    return keep;\n});\n\n// 4. EXTRACT ID AND DATE (The Fix)\nconst finalData = filteredObjects.map(m => {\n    return {\n        // Try 'id' first, then 'meeting_id' (common column name variation)\n        id: m.id || m.meeting_id,\n        \n        // Explicitly grab 'created_at'. \n        // If your SQL query aliased it or it's missing, this prevents a crash.\n        date: m.created_at || m.start_time || \"No Date Found\"\n    };\n});\n\nreturn {\n    filtered_data: finalData,\n    match_count: finalData.length,\n};\n",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 4
+      },
+      "zIndex": 4,
+      "position": {
+        "x": 2146,
+        "y": 265
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "loop1",
+          "name": "loop1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "loop1",
+      "data": {
+        "name": "fetchSummaries",
+        "type": "loop",
+        "properties": {
+          "delay": 10,
+          "activity": {
+            "data": {
+              "name": "bolticTables3",
+              "type": "bolticTableActivity",
+              "properties": {
+                "page": 1,
+                "event": "list_record",
+                "limit": 191,
+                "table": "",
+                "org_id": "",
+                "filters": [
+                  {
+                    "type": "=",
+                    "field": {
+                      "id": "2fa15209-4600-45e0-b734-a2bf38eaa96a",
+                      "name": "meeting_id",
+                      "type": "text"
+                    },
+                    "value": "{{value.id}}",
+                    "filterList": [
+                      {
+                        "operator": "=",
+                        "filterName": "is exactly"
+                      },
+                      {
+                        "operator": "!=",
+                        "filterName": "not equals"
+                      },
+                      {
+                        "operator": "LIKE",
+                        "filterName": "contains (case-sensitive)"
+                      },
+                      {
+                        "operator": "ILIKE",
+                        "filterName": "contains"
+                      },
+                      {
+                        "operator": "STARTS WITH",
+                        "filterName": "starts with"
+                      }
+                    ]
+                  }
+                ],
+                "payload": {},
+                "updates": [],
+                "database": "",
+                "tabIndex": 0,
+                "connector": "boltic",
+                "retry_config": {
+                  "initial_interval": 1000,
+                  "maximum_attempts": 1,
+                  "maximum_interval": 100000,
+                  "backoff_coefficient": 2
+                },
+                "maximum_timeout": 60000,
+                "continue_on_failure": false
+              }
+            },
+            "name": "Boltic Tables",
+            "type": "bolticTableActivity"
+          },
+          "batch_size": "5",
+          "loop_input": "{{fetchByCompanyANDtype.result.filtered_data}}",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "execution_mode": "parallel",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.loop",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 5
+      },
+      "zIndex": 5,
+      "position": {
+        "x": 2449,
+        "y": 265.26809453471196
+      },
+      "activity_data": {
+        "id": "2b4c5a5e-ac8d-42fa-a88f-3e8d5926fff8",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function3"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "loop2",
+          "name": "loop1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "loop2",
+      "data": {
+        "name": "fetchActions",
+        "type": "loop",
+        "properties": {
+          "activity": {
+            "data": {
+              "name": "bolticTables4",
+              "type": "bolticTableActivity",
+              "properties": {
+                "page": 1,
+                "event": "list_record",
+                "limit": 200,
+                "table": "",
+                "org_id": "",
+                "filters": [
+                  {
+                    "type": "=",
+                    "field": {
+                      "id": "1dd7cdf0-2706-4228-b588-b86c264acfe4",
+                      "name": "meeting_id",
+                      "type": "text"
+                    },
+                    "value": "{{value.id}}",
+                    "filterList": [
+                      {
+                        "operator": "=",
+                        "filterName": "is exactly"
+                      },
+                      {
+                        "operator": "!=",
+                        "filterName": "not equals"
+                      },
+                      {
+                        "operator": "LIKE",
+                        "filterName": "contains (case-sensitive)"
+                      },
+                      {
+                        "operator": "ILIKE",
+                        "filterName": "contains"
+                      },
+                      {
+                        "operator": "STARTS WITH",
+                        "filterName": "starts with"
+                      }
+                    ]
+                  }
+                ],
+                "payload": {},
+                "updates": [],
+                "database": "",
+                "tabIndex": 0,
+                "connector": "boltic",
+                "retry_config": {
+                  "initial_interval": 1000,
+                  "maximum_attempts": 1,
+                  "maximum_interval": 100000,
+                  "backoff_coefficient": 2
+                },
+                "maximum_timeout": 60000,
+                "continue_on_failure": false
+              }
+            },
+            "name": "Boltic Tables",
+            "type": "bolticTableActivity"
+          },
+          "batch_size": 1,
+          "loop_input": "{{fetchByCompanyANDtype.result.filtered_data}}",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "execution_mode": "parallel",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.loop",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 2752,
+        "y": 262
+      },
+      "activity_data": {
+        "id": "2b4c5a5e-ac8d-42fa-a88f-3e8d5926fff8",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "loop1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function4",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function4",
+      "data": {
+        "name": "sort_and_categorise_data_daywise",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. GET INPUTS\nconst rawSummaries = fetchSummaries.result || fetchSummaries || [];\nconst rawActions = fetchActions.result || fetchActions || [];\n\n// 2. HELPER: Flatten Data\nfunction flattenBolticData(inputArray) {\n    if (!Array.isArray(inputArray)) return [];\n    return inputArray.flatMap(item => {\n        if (item.data && Array.isArray(item.data)) return item.data;\n        return [];\n    });\n}\n\nconst allMeetings = flattenBolticData(rawSummaries);\nconst allActions = flattenBolticData(rawActions);\n\n// 3. GROUP BY DATE\nconst groupedData = {};\n\nallMeetings.forEach(meeting => {\n    // Format Date\n    const dateRaw = meeting.created_at || meeting.start_time;\n    const dateObj = dateRaw ? new Date(dateRaw) : new Date();\n    const dateKey = dateObj.toLocaleDateString('en-US', {\n        weekday: 'long', month: 'short', day: 'numeric'\n    });\n\n    // Link Actions\n    const relevantActions = allActions.filter(action => \n        action.meeting_id === meeting.meeting_id &&\n        action.status === 'open'\n    ).map(a => ({\n        assignee: a.assignee_name,\n        task: a.description,\n        priority: a.priority\n    }));\n\n    // Build Entry (FULL DETAIL - NO COMPRESSION)\n    const digestEntry = {\n        title: meeting.title,\n        summary: meeting.general_summary,\n        sections: meeting.sections, // Sending EVERYTHING\n        actions: relevantActions,\n        is_risky: (meeting.sentiment_overall === 'negative' || (meeting.general_summary || \"\").includes('risk'))\n    };\n\n    if (!groupedData[dateKey]) groupedData[dateKey] = [];\n    groupedData[dateKey].push(digestEntry);\n});\n\n// 4. CONVERT TO ARRAY FOR LOOPING\n// We turn {\"Dec 11\": [..], \"Dec 10\": [..]} into [{date: \"Dec 11\", content: [..]}, ...]\nconst loopReadyArray = Object.keys(groupedData).map(dateKey => ({\n    date_header: dateKey,\n    meetings: groupedData[dateKey]\n}));\n\nreturn {\n    daily_batches: loopReadyArray \n    \n};\n",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 3055,
+        "y": 260.5
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "loop2"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "loop3",
+          "name": "loop1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "loop3",
+      "data": {
+        "name": "generateDayWiseSummary",
+        "type": "loop",
+        "properties": {
+          "activity": {
+            "data": {
+              "name": "Boltic_AI",
+              "type": "customActivity",
+              "properties": {
+                "secret": "_BOLTIC_INTEGRATION_BOLTIC_AI",
+                "content": "You are a Senior Technical Program Manager.\r\nTask: Generate a high-value daily briefing for the Engineering Team on Slack.\r\n\r\n\nINPUT CONTEXT:\r\nDate: {{value.date_header}}\r\nMeetings Data: {{value.meetings}}\r\n\r\n\nINSTRUCTIONS:\r\n\r\n\n1. DATE HEADER:\r\n   Start with: \"📅 *{{value.date_header}}*\"\r\n\r\n\n2. MEETING ANALYSIS (Loop through each meeting):\r\n   For every meeting in the data, output a structured block:\r\n\r\n\n   A. TITLE LINE:\r\n      \"🔹 *[Title]*\" (Add \"🔥\" if is_risky is true)\r\n\r\n\n   B. EXECUTIVE SUMMARY (The \"What Happened\"):\r\n      - Analyze the 'general_summary' AND the specific 'sections' bullets.\r\n      - Write a 2-3 sentence synthesis focusing on **Decisions Made** and **Blockers Identified**.\r\n      - *Rule:* Do not just say \"The team discussed API.\" Say \"The team agreed to switch to Async APIs to fix latency.\"\r\n      - Format: Plain text block.\r\n\r\n\n   C. RISK ALERT (Conditional):\r\n      - If 'is_risky' is true (or you detect delay/escalation keywords in the text), add a distinct line:\r\n      - \"> ⚠️ *Risk Factor:* [Extract the specific blocker or timeline threat from the text]\"\r\n\r\n\n   D. KEY ACTIONS (Max 3):\r\n      - If actions exist, list the top 3 (High Priority first).\r\n      - Format: \"> ✅ *[Assignee]*: [Action Description]\"\r\n\r\n\n3. FORMATTING RULES:\r\n   - Use Slack Markdown.\r\n   - Separate meetings with a thin divider line (e.g., \"──────────────\").\r\n   - Do not include \"introductory\" text (like \"Here is the summary\"). Just output the content.\r\n\r\n\nEXAMPLE OUTPUT:\r\n📅 *Thursday, Dec 11*\r\n\r\n\n🔹 *Jio Sprint Planning* 🔥\r\nThe team finalized the scope for Sprint 4, focusing heavily on the new \"Shoppable Overlay\" feature. However, backend integration is blocked because the Product Variant Schema is inconsistent across environments.\r\n> ⚠️ *Risk Factor:* Potential timeline slippage if Schema is not fixed by Friday.\r\n> ✅ *Harsh*: Investigate inconsistent auth headers in nightly builds.\r\n> ✅ *Anuj*: Coordinate staging deployment testing.\r\n\r\n\n──────────────\r\n\r\n\n🔹 *Daily Standup*\r\nRoutine sync. Aryan confirmed that the frontend UI for the dashboard is now code-complete. The team agreed to start integration testing tomorrow.\r\n> ✅ *Aryan*: Update API documentation links.",
+                "modelId": "google/gemini-2.5-flash",
+                "resource": "chat",
+                "operation": "chat.chatCompletionWithText",
+                "temperature": 0.7,
+                "retry_config": {
+                  "initial_interval": 1000,
+                  "maximum_attempts": 1,
+                  "maximum_interval": 100000,
+                  "backoff_coefficient": 2
+                },
+                "activity_name": "Boltic_AI",
+                "maxOutputTokens": "1024",
+                "integration_slug": "blt-int.boltic-ai"
+              }
+            },
+            "name": "Boltic_AI",
+            "type": "customActivity"
+          },
+          "batch_size": 1,
+          "loop_input": "{{sort_and_categorise_data_daywise.result.daily_batches}}",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "execution_mode": "parallel",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.loop",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 3358,
+        "y": 259
+      },
+      "activity_data": {
+        "id": "2b4c5a5e-ac8d-42fa-a88f-3e8d5926fff8",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function4"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function5",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "http1",
+      "data": {
+        "name": "HTTP",
+        "type": "http",
+        "properties": {
+          "headers": {},
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "endpoint": "",
+          "auth_type": "none",
+          "query_params": {},
+          "state_params": {},
+          "test_payload": {},
+          "integration_slug": "blt-int.http"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "position": {
+        "x": 618,
+        "y": 271
+      },
+      "activity_data": {
+        "id": "6785743b-f934-4111-a619-bea2e0c7efc5",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "function1",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "response1",
+      "data": {
+        "name": "response1",
+        "type": "response",
+        "properties": {
+          "status_code": 200,
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "response_body": "{{jsonFormat.result}}",
+          "response_type": "json",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.response",
+          "response_headers": {}
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 3964,
+        "y": 258
+      },
+      "activity_data": {
+        "id": "a42706c7-3cb6-4d04-adf7-025e183222cb",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function5"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function5",
+      "data": {
+        "name": "jsonFormat",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. GET THE STRUCTURED DATA\n// We pull from 'sort_and_categorise_data_daywise' because it contains \n// the raw JSON objects (meetings, actions, risks) before they were turned into text.\nconst structuredData = sort_and_categorise_data_daywise.result.daily_batches || [];\n\n// 2. RETURN STRICT JSON\n// This gives the Agent the \"Source of Truth\" to analyze.\nreturn {\n    catchup_report: structuredData\n};",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 8
+      },
+      "zIndex": 8,
+      "position": {
+        "x": 3661,
+        "y": 259.5
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "loop3"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "response1",
+          "name": "response1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "type": "smooth",
+      "source": "http1",
+      "target": "function1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "function1",
+      "target": "bolticAi1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_3",
+      "type": "smooth",
+      "source": "bolticAi1",
+      "target": "function2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_4",
+      "type": "smooth",
+      "source": "function2",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_5",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "function3",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_6",
+      "type": "smooth",
+      "source": "function3",
+      "target": "loop1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_7",
+      "type": "smooth",
+      "source": "loop1",
+      "target": "loop2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_8",
+      "type": "smooth",
+      "source": "loop2",
+      "target": "function4",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_9",
+      "type": "smooth",
+      "source": "function4",
+      "target": "loop3",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_10",
+      "type": "smooth",
+      "source": "loop3",
+      "target": "function5",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_11",
+      "type": "smooth",
+      "source": "function5",
+      "target": "response1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

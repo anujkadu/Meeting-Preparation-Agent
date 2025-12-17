@@ -1,0 +1,715 @@
+{
+  "meta": {},
+  "name": "Generate_Summaries(Webhook)",
+  "description": "",
+  "active": true,
+  "version": "0.0.0",
+  "status": "draft",
+  "source": "boltic",
+  "parent_id": "",
+  "global_variables": {},
+  "retry_config": {
+    "initial_interval": 1000,
+    "maximum_attempts": 1,
+    "maximum_interval": 100000,
+    "backoff_coefficient": 2
+  },
+  "nodes": [
+    {
+      "id": "bolticAi1",
+      "data": {
+        "name": "extract_json_from_input",
+        "type": "customActivity",
+        "properties": {
+          "secret": "_BOLTIC_INTEGRATION_BOLTIC_AI",
+          "content": "You are a Meeting Data Formatter.\r\nYour task is to convert the provided input fields into a strict JSON object.\r\n\r\n\n\n\nINPUT DATA:\r\n- Meeting Title: {{fetchMeeting_id_title.result.title}}\r\n- Summary: {{payload.summary}}\r\n- Detailed Bullets: {{payload.bullet_summary}}\r\n- Overview/Context: {{payload.overview}}\r\n- Raw Actions: {{payload.action_items}}\r\n\r\n\n\n\nYour goal is to convert this data into a structured JSON object with this EXACT shape:\r\n\r\n\n\n\n{\r\n  \"title\": \"string, use provided title or infer from context\",\r\n  \"general_summary\": \"2–5 sentence high-level summary. Use 'Summary' input.\",\r\n  \"sections\": [\r\n    {\r\n      \"heading\": \"string, extracted from 'Detailed Bullets' (e.g. the bold text like 'Call Initiation')\",\r\n      \"bullet_points\": [\r\n        \"bullet point 1\",\r\n        \"bullet point 2\"\r\n      ]\r\n    }\r\n  ],\r\n  \"sentiment_overall\": \"one of: positive, neutral, mixed, negative\",\r\n  \"action_items\": [\r\n    {\r\n      \"assignee_name\": \"person name. If unknown, use 'Team'.\",\r\n      \"description\": \"clear action item sentence\",\r\n      \"priority\": \"one of: high, medium, low\"\r\n    }\r\n  ]\r\n}\r\n\r\n\n\n\nINSTRUCTIONS:\r\n\r\n\n\n\n1. GENERAL SUMMARY:\r\n   - Use the {{payload.summary}} field directly. Clean up if necessary.\r\n\r\n\n\n\n2. SECTIONS (From 'Detailed Bullets'):\r\n   - The {{payload.bullet_summary}} field contains the structured topics.\r\n   - Extract headings (usually bolded or labeled) and the text following them.\r\n   - Example Input: \"📞 **Call Initiation** (00:03)\\nInitiated call...\"\r\n   - Output Section: { \"heading\": \"Call Initiation\", \"bullet_points\": [\"Initiated call...\"] }\r\n\r\n\n\n\n3. ACTION ITEMS:\r\n   - Combine insights from {{payload.action_items}} and {{payload.overview}}.\r\n   - extract tasks strictly from {{payload.overview}} and {{payload.action_items}}.\r\n   - Look for keywords: \"due\", \"submit\", \"assigned to\", \"must\".\r\n\r\n\n\n\n4. RULES:\r\n   - Return ONLY the JSON object.\r\n   - No markdown fences (no ```json).\r\n   - If a field is empty in input, provide a logical default or empty string.",
+          "modelId": "google/gemini-2.5-flash",
+          "resource": "chat",
+          "operation": "chat.chatCompletionWithText",
+          "temperature": 0.7,
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "activity_name": "Boltic_AI",
+          "maxOutputTokens": "1024",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-ai",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 926,
+        "y": 271.5
+      },
+      "activity_data": {
+        "id": "bf7796d5-1674-4856-9ab9-f2795a4e9940",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function4"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function1",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function1",
+      "data": {
+        "name": "format_json_properly",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// 1. Get raw text from the AI node\n// (Ensure 'extract_json_from_input' matches your AI node's variable name)\nlet raw = extract_json_from_input.result.choices[0].text || \"\";\n\n// 2. GET THE MEETING ID\n// Replace 'fetch_latest_meeting_id' with the name of the JS node \n// where you wrote the code to \"just get this meeting_id\"\nconst reliableMeetingId = fetchMeeting_id_title.result.meeting_id || \"\"; \n\n// 3. Strip markdown fences (Cleaning the AI response)\nraw = raw.replace(/```json/i, \"\")\n         .replace(/```/g, \"\")\n         .trim();\n\nlet parsed = {};\ntry {\n  parsed = JSON.parse(raw);\n} catch (e) {\n  // If parsing fails, return a safe object so the workflow doesn't crash\n  parsed = { error: \"json_parse_failed\", raw: raw };\n}\n\n// 4. Normalise + defensive defaults\n// If the AI missed a field, we use empty strings/arrays to prevent errors\nparsed.title = parsed.title || \"\";\nparsed.general_summary = parsed.general_summary || \"\";\nparsed.sections = Array.isArray(parsed.sections) ? parsed.sections : [];\nparsed.sentiment_overall = parsed.sentiment_overall || \"neutral\";\nparsed.action_items = Array.isArray(parsed.action_items) ? parsed.action_items : [];\n\n// 5. Short ID generator (for Action Items)\nfunction generateShortId() {\n  return \"ac_\" + Math.random().toString(16).substr(2, 6);\n}\n\n// 6. Rewrite Action Items\n// We inject the 'reliableMeetingId' here so every task is linked to this meeting\nparsed.action_items = parsed.action_items.map(item => ({\n  action_id: generateShortId(),\n  meeting_id: reliableMeetingId,    // <--- CRITICAL LINK\n  assignee_name: item.assignee_name || \"Team\",\n  description: item.description || \"No description provided\",\n  priority: item.priority || \"medium\",\n  status: \"open\"\n}));\n\n// 7. Return the final clean object\nreturn {\n  meeting_id: reliableMeetingId,\n  parsed\n};\n",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "position": {
+        "x": 1229,
+        "y": 270
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticAi1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables1",
+          "name": "bolticTables1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "slack2",
+      "data": {
+        "name": "slack1",
+        "type": "slackActivity",
+        "properties": {
+          "event": "send_public_channel_message",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "slack_auth_id": "",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.slack",
+          "continue_on_failure": false,
+          "send_public_channel_message": {
+            "body": "{{formatForSlack.result.slackMessage}}",
+            "bot_name": "FYNC",
+            "body_type": "text",
+            "block_type": "message",
+            "channel_id": "C0A1ZDJV3UM",
+            "attachments": [],
+            "send_as_bot": true,
+            "pause_workflow": false,
+            "send_with_thread": false,
+            "add_workflow_link": false
+          }
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 17
+      },
+      "zIndex": 17,
+      "position": {
+        "x": 3026.2205834976276,
+        "y": 257.64210471422956
+      },
+      "activity_data": {
+        "id": "3eda97d1-39a1-4f38-9a42-b482dbb29968",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function3"
+      ],
+      "outgoingPorts": [],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function3",
+      "data": {
+        "name": "formatForSlack",
+        "type": "functionActivity",
+        "properties": {
+          "func": "const grouped = group_actions.result.byAssignee|| {};\n\n// Build message sections\nlet message = `* New Action Items Added From The Meeting*\\n\\n`;\n\nfor (const assignee in grouped) {\n  const items = grouped[assignee] || [];\n\n  // Assignee Header\n  message += `*${assignee}:*\\n`;\n\n  if (items.length === 0) {\n    message += `• None\\n\\n`;\n    continue;\n  }\n\n  // Bullet points\n  for (const item of items) {\n    message += `• ${item}\\n`;\n  }\n\n  message += `\\n`; // spacing between groups\n}\n\nreturn { slackMessage: message };\n",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 18
+      },
+      "zIndex": 18,
+      "position": {
+        "x": 2700.346966280741,
+        "y": 256.7893792955196
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function2"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "slack2",
+          "name": "slack1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function2",
+      "data": {
+        "name": "group_actions",
+        "type": "functionActivity",
+        "properties": {
+          "func": "// const items = format_json_properly.result.parsed.action_items || [];\n\n// const byAssignee = {};\n\n// for (const item of items) {\n//   const name = (item.assignee_name || \"Unassigned\").trim();\n//   if (!byAssignee[name]) byAssignee[name] = [];\n//   byAssignee[name].push(item.description);\n// }\n\n// return { byAssignee };\n\n\nconst items = format_json_properly.result.parsed.action_items || [];\n\nconst byAssignee = {};\n\nfor (const item of items) {\n  const name = (item.assignee_name || \"Unassigned\").trim();\n\n  if (!byAssignee[name]) byAssignee[name] = [];\n\n  // Combine description + (action_id)\n  const descWithId = `${item.description} (id: ${item.action_id})`;\n\n  byAssignee[name].push(descWithId);\n}\n\nreturn { byAssignee };\n",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 19
+      },
+      "zIndex": 19,
+      "position": {
+        "x": 2397.3469662807406,
+        "y": 255.68406894327939
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "loop2"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function3",
+          "name": "function1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "function4",
+      "data": {
+        "name": "fetchMeeting_id_title",
+        "type": "functionActivity",
+        "properties": {
+          "func": "const meeting_id = fetchMeeting.result.data[0].id\nconst title = fetchMeeting.result.data[0].title\n\nreturn {\n  meeting_id : meeting_id,\n  title:title\n}",
+          "language": "javascript",
+          "input_data": {},
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.function",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 27
+      },
+      "zIndex": 27,
+      "position": {
+        "x": 544.2019770699097,
+        "y": 250.010534977975
+      },
+      "activity_data": {
+        "id": "4ecbff24-5f1f-4cc2-bd86-aa2263584235",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables2"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "bolticAi1",
+          "name": "extract_json_from_input"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "loop2",
+      "data": {
+        "name": "insertActions",
+        "type": "loop",
+        "properties": {
+          "activity": {
+            "data": {
+              "name": "bolticTables1",
+              "type": "bolticTableActivity",
+              "properties": {
+                "event": "create_record",
+                "table": "",
+                "org_id": "",
+                "filters": [],
+                "payload": {
+                  "status": "open",
+                  "priority": "{{value.priority}}",
+                  "action_id": "{{value.action_id}}",
+                  "meeting_id": "{{value.meeting_id}}",
+                  "description": "{{value.description}}",
+                  "assignee_name": "{{value.assignee_name}}"
+                },
+                "updates": [],
+                "database": "",
+                "tabIndex": 0,
+                "connector": "boltic",
+                "retry_config": {
+                  "initial_interval": 1000,
+                  "maximum_attempts": 1,
+                  "maximum_interval": 100000,
+                  "backoff_coefficient": 2
+                },
+                "maximum_timeout": 60000,
+                "continue_on_failure": false
+              }
+            },
+            "name": "Boltic Tables",
+            "type": "bolticTableActivity"
+          },
+          "batch_size": 1,
+          "loop_input": "{{format_json_properly.result.parsed.action_items}}",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "execution_mode": "parallel",
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.loop",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "skipped",
+          "test": "skipped",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 22
+      },
+      "zIndex": 22,
+      "position": {
+        "x": 1948.2389658508089,
+        "y": 271.21062070448033
+      },
+      "activity_data": {
+        "id": "2b4c5a5e-ac8d-42fa-a88f-3e8d5926fff8",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "bolticTables1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function2",
+          "name": "group_actions"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables1",
+      "data": {
+        "name": "insert_into_summary",
+        "type": "bolticTableActivity",
+        "properties": {
+          "event": "create_record",
+          "table": "",
+          "filters": [],
+          "payload": {
+            "title": "{{format_json_properly.result.parsed.title}}",
+            "source": "fireflies.ai",
+            "sections": "{{format_json_properly.result.parsed.sections}}",
+            "meeting_id": "{{fetchMeeting_id_title.result.meeting_id}}",
+            "general_summary": "{{format_json_properly.result.parsed.general_summary}}",
+            "sentiment_overall": "{{format_json_properly.result.parsed.sentiment_overall}}"
+          },
+          "updates": [],
+          "database": "",
+          "tabIndex": 0,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 6
+      },
+      "zIndex": 6,
+      "position": {
+        "x": 1528,
+        "y": 267.5
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "function1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "loop2",
+          "name": "loop1"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "bolticTables2",
+      "data": {
+        "name": "fetchMeeting",
+        "type": "bolticTableActivity",
+        "properties": {
+          "page": 1,
+          "event": "sql_query",
+          "limit": 1,
+          "query": "select * from \"meetings\"\nORDER BY \"created_at\" DESC\nLIMIT 1",
+          "org_id": "",
+          "updates": [],
+          "database": "",
+          "tabIndex": 1,
+          "connector": "boltic",
+          "retry_config": {
+            "initial_interval": 1000,
+            "maximum_attempts": 1,
+            "maximum_interval": 100000,
+            "backoff_coefficient": 2
+          },
+          "maximum_timeout": 60000,
+          "integration_slug": "blt-int.boltic-tables",
+          "continue_on_failure": false
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "normal",
+      "style": {
+        "zIndex": 25
+      },
+      "zIndex": 25,
+      "position": {
+        "x": 233.68356078747553,
+        "y": 249.0565376231679
+      },
+      "activity_data": {
+        "id": "ab2bb606-a075-461c-83f2-be839f43c2e7",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [
+        "http1"
+      ],
+      "outgoingPorts": [
+        {
+          "id": "function4",
+          "name": "fetchMeeting_id"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    },
+    {
+      "id": "http1",
+      "data": {
+        "name": "HTTP",
+        "type": "http",
+        "properties": {
+          "headers": {},
+          "methods": [
+            "POST"
+          ],
+          "endpoint": "",
+          "auth_type": "none",
+          "query_params": {},
+          "state_params": {},
+          "test_payload": {
+            "summary": "sdas",
+            "overview": "ss",
+            "action_items": "dasd",
+            "bullet_summary": "dasd"
+          },
+          "integration_slug": "blt-int.http"
+        },
+        "blt_node_states": {
+          "node": "completed",
+          "test": "completed",
+          "setup_and_configure": "completed"
+        }
+      },
+      "type": "trigger",
+      "style": {
+        "zIndex": 24
+      },
+      "zIndex": 24,
+      "position": {
+        "x": -123.4759432057875,
+        "y": 250.99168333181257
+      },
+      "activity_data": {
+        "id": "6785743b-f934-4111-a619-bea2e0c7efc5",
+        "status": "published",
+        "properties": {}
+      },
+      "incomingPorts": [],
+      "outgoingPorts": [
+        {
+          "id": "bolticTables2",
+          "name": "bolticTables2"
+        }
+      ],
+      "measured": {
+        "width": 260,
+        "height": 84
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_2",
+      "type": "smooth",
+      "source": "bolticAi1",
+      "target": "function1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_3",
+      "type": "smooth",
+      "source": "function1",
+      "target": "bolticTables1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_6",
+      "type": "smooth",
+      "source": "function2",
+      "target": "function3",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_7",
+      "type": "smooth",
+      "source": "function3",
+      "target": "slack2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_9",
+      "type": "smooth",
+      "source": "function4",
+      "target": "bolticAi1",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_11",
+      "type": "smooth",
+      "source": "bolticTables1",
+      "target": "loop2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_12",
+      "type": "smooth",
+      "source": "loop2",
+      "target": "function2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_13",
+      "type": "smooth",
+      "source": "http1",
+      "target": "bolticTables2",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    },
+    {
+      "id": "edge_14",
+      "type": "smooth",
+      "source": "bolticTables2",
+      "target": "function4",
+      "markerEnd": {
+        "type": "arrowclosed",
+        "color": "#a8a8a8"
+      },
+      "sourceHandle": "outHandle",
+      "targetHandle": "targetHandle"
+    }
+  ]
+}

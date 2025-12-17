@@ -1,0 +1,223 @@
+{
+  "name": "Firefiles.ai",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "92b974ab-6d68-441f-b714-f6cf34ec17a0",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "8r7XWxMx7YqtepGP",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "779e6fa1-c2b4-4df5-9140-73ddcf5c7850",
+              "leftValue": "={{ $json.subject }}",
+              "rightValue": "fireflies",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "f9153758-fa61-4e60-8486-3474164f6abd",
+              "leftValue": "={{ $json.subject }}",
+              "rightValue": "firefiles.ai",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "91bc96ac-1ac3-4369-b80b-dfe5fc1a40e8",
+              "leftValue": "={{ $json.headers.subject }}",
+              "rightValue": "meeting recap",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "5961b0e4-a47c-42cd-921d-a6022f51e115",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "26028123-cd1c-4cc5-8a13-da28e0922149",
+              "name": "transcript_id",
+              "value": "={{\n  (() => {\n    const html = $json.html || \"\";\n    \n    // REGEX EXPLANATION:\n    // 1. \"-::\"       -> Finds the specific separator Fireflies uses before the ID.\n    // 2. \"([A-Z0-9]+)\" -> Captures the alphanumeric ID immediately following it.\n    // 3. We use matches[1] to get the captured group.\n    \n    const match = html.match(/-::([A-Za-z0-9]+)/);\n    \n    return match ? match[1] : null;\n  })()\n}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        -96
+      ],
+      "id": "238db7df-35fa-40d7-9ee1-597154414074",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://asia-south1.workflow.boltic.app/3c4aa0aa-95e7-4ca8-9054-fd7720cf68b8",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "action_items",
+              "value": "={{ $json.data.summary.action_items }}"
+            },
+            {
+              "name": "overview",
+              "value": "={{ $json.data.summary.overview }}"
+            },
+            {
+              "name": "=summary",
+              "value": "={{ $json.data.summary.short_summary }}"
+            },
+            {
+              "name": "bullet_summary",
+              "value": "={{ $json.data.summary.shorthand_bullet }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        912,
+        -96
+      ],
+      "id": "7bf8ad0f-4a9f-4586-862d-61f654397745",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "getTranscriptSummary",
+        "transcriptId": "={{ $json.transcript_id }}"
+      },
+      "type": "@firefliesai/n8n-nodes-fireflies.fireflies",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "9ea41a6c-65ab-4000-a798-54a0c7b7d405",
+      "name": "Get a summary of a transcript",
+      "credentials": {
+        "firefliesApi": {
+          "id": "23slYmaLujxJJlnX",
+          "name": "Fireflies account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Get a summary of a transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a summary of a transcript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a999bd25-7045-4764-9a7d-3ad8a5f555ec",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6f5315542438d14b538778780011169bdb332c6dc0c65dee71174f0e5e37f2e3"
+  },
+  "id": "nSz88chbY89SlvNf",
+  "tags": []
+}
